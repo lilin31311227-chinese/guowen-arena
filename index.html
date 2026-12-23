@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>國文擂台｜立霖國文</title>
+    <!-- PapaParse 用於讀取 CSV 檔案 (含備用 CDN) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script>
+        if (typeof Papa === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"><\/script>');
+        }
+    </script>
+    <link rel="stylesheet" href="style.css">
+    <script src="landscape.js"></script>
+    <meta name="robots" content="noindex">
+    <link rel="icon" href="icon.png">
+</head>
+<body>
+    <!-- 初始畫面：上傳題庫 -->
+    <div id="init-screen" class="screen active">
+        <div class="init-container">
+            <img src="logo.png" alt="立霖國文" style="height:34px;margin-bottom:6px">
+            <!-- 標題區域（含角色） -->
+            <div class="title-area">
+                <img src="assets/cat/idle.png" alt="青龍" class="title-character left">
+                <div class="title-text">
+                    <h1>國文擂台</h1>
+                    <div class="vs-badge">VS</div>
+                    <h2>龍虎搶答</h2>
+                </div>
+                <img src="assets/dog/idle.png" alt="白虎" class="title-character right">
+            </div>
+            <div class="upload-section">
+                <button type="button" id="sample-btn" class="sample-btn">先用範例題試玩</button>
+                <p>或上傳自己的 CSV 題庫 (.csv)，<a class="sample-link" href="範例題庫.csv" download>下載範例檔</a>照著改</p>
+                <p class="hint">支援 Blooket 匯出格式</p>
+
+                <!-- 設定選項（水平排列） -->
+                <div class="settings-row">
+                    <!-- 題目順序選擇 -->
+                    <div class="order-selection">
+                        <p class="order-label">題目順序</p>
+                        <div class="order-options">
+                            <label class="order-option">
+                                <input type="radio" name="question-order" value="sequential" checked>
+                                <span class="order-btn">依檔案順序</span>
+                            </label>
+                            <label class="order-option">
+                                <input type="radio" name="question-order" value="random">
+                                <span class="order-btn">隨機</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 遊戲模式選擇 -->
+                    <div class="order-selection">
+                        <p class="order-label">遊戲模式</p>
+                        <div class="order-options">
+                            <label class="order-option">
+                                <input type="radio" name="game-mode" value="normal" checked>
+                                <span class="order-btn">一般模式</span>
+                            </label>
+                            <label class="order-option">
+                                <input type="radio" name="game-mode" value="duel">
+                                <span class="order-btn">決鬥</span>
+                            </label>
+                        </div>
+                        <p class="mode-hint" id="mode-hint"></p>
+                    </div>
+
+                    <!-- 音效設定 -->
+                    <div class="order-selection">
+                        <p class="order-label">音效設定</p>
+                        <div class="order-options sound-options">
+                            <label class="sound-toggle">
+                                <input type="checkbox" id="bgm-toggle" checked>
+                                <span class="toggle-btn">背景音樂</span>
+                            </label>
+                            <label class="sound-toggle">
+                                <input type="checkbox" id="sfx-toggle" checked>
+                                <span class="toggle-btn">音效</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 上傳區域 -->
+                <div class="upload-area">
+                    <label for="excel-upload" class="upload-btn">
+                        選擇檔案
+                    </label>
+                    <input type="file" id="excel-upload" accept=".csv" hidden>
+                    <span id="file-name" class="file-name"></span>
+                </div>
+                <p id="upload-error" class="error-msg"></p>
+            </div>
+            <button id="start-btn" class="main-btn" disabled>開始遊戲</button>
+        </div>
+    </div>
+
+    <!-- 陣營選擇畫面 -->
+    <div id="team-select-screen" class="screen">
+        <div class="team-container">
+            <h2>選擇你的陣營</h2>
+            <p class="player-indicator">玩家 1 請選擇</p>
+            <div class="team-options">
+                <button class="team-btn" data-team="cat">
+                    <img id="cat-select-img" src="" alt="青龍陣營">
+                    <span>青龍隊</span>
+                </button>
+                <button class="team-btn" data-team="dog">
+                    <img id="dog-select-img" src="" alt="白虎陣營">
+                    <span>白虎隊</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 遊戲主畫面 -->
+    <div id="game-screen" class="screen">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- 玩家1 道具欄 (左側) -->
+        <div id="p1-items" class="item-bar left">
+            <button class="item-btn" data-item="double" data-player="1" title="加倍傷害">
+                <img class="item-icon" src="assets/items/double.png" alt="加倍傷害">
+                <span class="item-count">1</span>
+            </button>
+            <button class="item-btn" data-item="heal" data-player="1" title="恢復血量">
+                <img class="item-icon" src="assets/items/heal.png" alt="恢復血量">
+                <span class="item-count">1</span>
+            </button>
+            <button class="item-btn" data-item="shield" data-player="1" title="護盾">
+                <img class="item-icon" src="assets/items/shield.png" alt="護盾">
+                <span class="item-count">1</span>
+            </button>
+            <button class="item-btn" data-item="bigWeapon" data-player="1" title="放大武器">
+                <img class="item-icon" src="assets/items/bigWeapon.png" alt="放大武器">
+                <span class="item-count">1</span>
+            </button>
+        </div>
+
+        <!-- 玩家2 道具欄 (右側) -->
+        <div id="p2-items" class="item-bar right">
+            <button class="item-btn" data-item="double" data-player="2" title="加倍傷害">
+                <img class="item-icon" src="assets/items/double.png" alt="加倍傷害">
+                <span class="item-count">1</span>
+            </button>
+            <button class="item-btn" data-item="heal" data-player="2" title="恢復血量">
+                <img class="item-icon" src="assets/items/heal.png" alt="恢復血量">
+                <span class="item-count">1</span>
+            </button>
+            <button class="item-btn" data-item="shield" data-player="2" title="護盾">
+                <img class="item-icon" src="assets/items/shield.png" alt="護盾">
+                <span class="item-count">1</span>
+            </button>
+            <button class="item-btn" data-item="bigWeapon" data-player="2" title="放大武器">
+                <img class="item-icon" src="assets/items/bigWeapon.png" alt="放大武器">
+                <span class="item-count">1</span>
+            </button>
+        </div>
+
+        <!-- 回合提示 -->
+        <div id="turn-indicator" class="turn-indicator"></div>
+    </div>
+
+    <!-- 題目視窗 (疊加層) -->
+    <div id="question-modal" class="modal">
+        <div class="modal-content question-content">
+            <h3 id="question-player">玩家 1 答題</h3>
+            <p id="question-text" class="question-text"></p>
+            <div id="options-container" class="options-container">
+                <button class="option-btn" data-option="A"></button>
+                <button class="option-btn" data-option="B"></button>
+                <button class="option-btn" data-option="C"></button>
+                <button class="option-btn" data-option="D"></button>
+            </div>
+            <p id="answer-feedback" class="answer-feedback"></p>
+        </div>
+    </div>
+
+    <!-- 遊戲結束視窗 -->
+    <div id="gameover-modal" class="modal">
+        <div class="modal-content gameover-content">
+            <h2 id="winner-text">勝利者</h2>
+            <p id="winner-team"></p>
+            <button id="restart-btn" class="main-btn">再玩一局</button>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+</body>
+</html>
